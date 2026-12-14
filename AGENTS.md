@@ -1,10 +1,12 @@
 # fd-bench
 
-Small personal benchmark measuring how well LLM models turn messy business files into a structured business model (ontology) and run a simulated cafe, with simple trend charts across models. See [PROJECT.md](PROJECT.md) for the design.
+Small, expandable, formally verifiable benchmark measuring how much operational value LLM models extract in forward-deployed work (messy sources to ontology to constrained operations), with trend charts across models. See [PROJECT.md](PROJECT.md) for the design.
 
 ## Layout
 
 - `PROJECT.md` — single source of truth for project scope and design
+- `engine/` — generic world protocol, messy-source projector, formal invariant verifier, runner, and charts *(planned)*
+- `domains/` — pluggable domain packs implementing worlds, invariants, and exact MILP solvers, starting with `domains/coldchain/` *(planned)*
 - `research/` — earlier background notes on prior art, methodology, feasibility, and red-teaming
 - `backlog/` — Backlog.md board (manage via `backlog` CLI only)
 - `tools/bin/backlog` — pinned Backlog.md CLI wrapper (`backlog.md@1.55.3`)
@@ -12,10 +14,11 @@ Small personal benchmark measuring how well LLM models turn messy business files
 
 ## Rules
 
-- Pure Python stack with deterministic seeded simulation (same random stream across models) and no live web access during runs.
-- Keep prompt, tool, and context limits identical across evaluated models.
-- Score runs between status-quo (`0%`) and a hand-written reference policy (`100%`), with daily cash/stock conservation assertions.
-- **Parked / out of scope:** procedural multi-sector generators, LinkML, custom YAML DSLs, OR-Tools oracles, Inspect integration, and human baselines.
+- Pure Python stack (`scipy.optimize.milp` for exact reference optima); deterministic seeded simulation and no live web access during runs.
+- Keep `engine/` domain-agnostic so new industries drop into `domains/` without changing the harness or charts.
+- Score operational value between status-quo (`0%`) and the provably optimal MILP solution (`100%`), with hard step-level conservation and compliance invariants and zero LLM judges. Flag any score above `100%` as an engine bug.
+- Keep prompt, tool, and context limits identical across evaluated models; in ontology mode, strip raw-source access during policy generation.
+- **Parked / out of scope:** rigid SQL schema-quiz grading, fuzzy demand-elasticity curves, LinkML, custom YAML DSLs, Inspect integration, and human baselines.
 
 ## Tests
 
@@ -25,7 +28,7 @@ Run all checks inside the Nix shell:
 nix-shell --run "make check"
 ```
 
-Keep unit and simulator tests deterministic (fixed seeds) and offline (no external API calls).
+Keep unit, invariant, and MILP solver tests deterministic (fixed seeds) and offline (no external API calls).
 
 <!-- BACKLOG.MD GUIDELINES START -->
 <!-- backlog.md-instructions-version: 1.55.3 -->

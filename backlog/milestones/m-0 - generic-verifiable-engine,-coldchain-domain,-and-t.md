@@ -1,6 +1,6 @@
 ---
 id: m-0
-title: "Simple cafe benchmark and trend charts"
+title: "Generic verifiable engine, coldchain domain, and trend charts"
 ---
 
 ## Description
