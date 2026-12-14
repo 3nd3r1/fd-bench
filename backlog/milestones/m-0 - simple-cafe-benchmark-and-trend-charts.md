@@ -1,6 +1,6 @@
 ---
 id: m-0
-title: "Cafe MVP simulator and end-to-end slice"
+title: "Simple cafe benchmark and trend charts"
 ---
 
 ## Description

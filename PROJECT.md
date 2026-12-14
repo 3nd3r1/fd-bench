@@ -1,118 +1,67 @@
 # fd-bench
 
-A benchmark for how much of the technical loop of forward deployed work models can do: mapping a business from messy sources, modeling it as an ontology with actions, and building workflows that improve its outcomes in a simulator.
+A small personal benchmark for testing how well LLM models handle forward-deployed style work: reading messy business files, building a clean business model (an ontology), and running a simulated cafe.
 
-Status: idea stage, nothing built. Four research reports in research/ checked prior art, methodology, feasibility and the case against. This doc includes their changes.
+Status: planning. Nothing is built yet. The earlier research notes in research/ explored a full academic benchmark, and this doc trims that down into a small weekend-scale project focused on clean trend charts across models.
 
-## Why
+## Question
 
-Since October 2026 several benchmarks cover parts of this. FDE-Gym, Baidu's FDE-Bench and Oracle's FDE paper test discovery and delivery against a simulated customer, scored on business uplift. OntologyBench and AutoOntologyBench grade agent-built ontologies by downstream task success. Vending-Bench tests running a business the agent is handed.
+Two things I want to see on simple charts:
 
-None of them chains integration, an ontology with actions, deterministic workflows and simulated outcomes against an oracle, in generated worlds with hidden ground truth. That chain is what fd-bench tests. The main research question is the 2x2 below: does a better ontology make an agent a better operator, measured on business outcomes? OntologyBench found agent-built ontologies gave no significant gain on question answering. Nobody has tested it on outcomes.
-
-This does not answer whether FDs become unnecessary. The simulator gives the agent data access, a bounded world and staff who exist to be interviewed. Public accounts of FD work say access, politics and trust take most of the time. The score is an upper bound on the technical part of the job. Details in research/red-team.md.
+1. How well different models perform at turning messy business files into operating decisions, ordered across model tiers or release dates.
+2. Whether having a model build a structured business model (entities, relationships, discovered facts) before operating actually beats giving it the raw messy files directly.
 
 ## Design
 
-### Generated businesses
+### The simulated cafe
 
-A generator composes businesses from primitives: inventory, suppliers, orders, staff scheduling, pricing, customers, compliance.
+A small deterministic Python simulator for one cafe over a fixed day horizon, using a seeded RNG so every model faces the exact same demand and events.
 
-The generator plants problems with known fix values, like a supplier that always delivers a day late. It simulates a history under status-quo operations, then projects one entity graph into messy sources (POS export, supplier emails, an inventory sheet, a handbook). Every mess operation is logged and used as ground truth for integration scoring.
+Three mechanics:
 
-Mess types:
+- Inventory and suppliers: stock decays or runs out, orders have lead times and unit costs.
+- Pricing and demand: customers buy more at lower prices up to a choke price, with weekday and weekend patterns.
+- Staffing: baristas cost daily wages and cap how many orders the cafe can serve.
 
-- the same entity under different names across systems
-- missing and stale data
-- superseded and conflicting document versions
-- knowledge held by only one staff persona
-- personas with hidden incentives or who are wrong
+Cash and stock conservation assertions run every day so broken policies cannot create free money or negative inventory.
 
-The test split gets held-out sectors, new question templates and at least one primitive not in the training library, so it measures generalization and not knowledge of the generator.
+### Messy inputs and planted issues
 
-### Personas
+Each cafe scenario gives the model a small folder of messy files: POS sales CSV, inventory sheet, supplier emails, staff notes, and an outdated handbook alongside a newer one.
 
-Each persona is a fact card: what they know, what they wrongly believe, their incentive, and disclosure rules (reveals X only when asked about Y). A deterministic gate decides what is disclosed. An LLM only writes the wording, with a pinned model, temperature 0 and cached responses. Consistency gets checked with paraphrased questions before results are trusted.
+Each scenario plants a handful of concrete operational problems with clear fixes, such as a supplier listed under two names who always delivers late, a stale price list, or weekend understaffing mentioned only in staff notes. A simple ask_staff tool backed by a tiny JSON fact sheet lets the model ask a few follow-up questions if needed.
 
-### Hidden objective
+### Two modes to compare
 
-The agent is not told what to optimize. Personas disagree, and the owner's real priority is part of the hidden world. Finding it is scored as elicitation.
+- Ontology mode: the model first reads the messy files and outputs a clean JSON/SQLite model of entities, links, and discovered facts. Then an operator policy uses only that model to run the cafe.
+- Raw mode: the model reads the messy files directly and writes the operating policy without the ontology step.
 
-### Phases scored separately
+Operating policies are plain Python functions over a fixed action API (order, set_price, set_staff) executed inside the simulator with no LLM calls during the daily loop.
 
-1. Discovery: interview personas, inventory data sources, find the objective
-2. Integration: clean sources, resolve entities
-3. Modeling: build the ontology
-4. Operationalization: define actions and workflows
-5. Iteration: handle pushback and a mid-run change to the business
+### Scoring and charts
 
-Each phase is scored twice: end to end, and with gold inputs from the previous phase. Otherwise a discovery miss leaks into every later score.
+Every run is scored on total profit normalized between two fixed reference lines:
 
-### Ontology grading
+- 0%: status-quo cafe policy (keeps current messy habits)
+- 100%: hand-written reference policy using the true cafe parameters
 
-There is no single correct ontology, so it is graded by whether a fixed downstream agent can answer held-out questions using only that ontology. Questions come from the hidden world graph and the hard ones need cross-source joins and discovered facts. Answers are exact structured matches, no LLM judge.
+A charting script outputs simple PNG charts from saved JSON run logs:
 
-Two controls are always scored: a raw-data dump and the gold ontology. If the dump scores close to gold, the metric is measuring retrieval. Two different downstream agents should rank ontologies the same way.
+1. Model trend chart: normalized score across models from older or smaller models up to current frontier models.
+2. Ontology vs raw chart: grouped bars showing whether building an ontology helped or hurt each model.
+3. Daily profit curve: cumulative profit over the simulated days for each model against status-quo and the reference policy.
 
-### Workflows
+## What is planned
 
-Workflows are YAML rules (trigger, condition, one action from a fixed set) executed by the simulator with no LLM in the loop. They read the agent's own ontology instances, so an unresolved duplicate supplier produces bad orders.
+1. Build the cafe simulator with invariants, status-quo policy, and hand-written reference policy.
+2. Create a few messy cafe scenarios with planted issues and a tiny staff Q&A fact sheet.
+3. Build the runner that lets any LLM run in ontology mode or raw mode and logs scores to JSON.
+4. Add a charting script that plots the model trend, ontology vs raw comparison, and daily profit curves.
+5. Run a handful of models across tiers and inspect the charts.
 
-A calibration task gives the agent the gold ontology and a written spec and grades its translation into the DSL. This separates DSL fluency from FD skill.
+## Out of scope
 
-### Headline score
-
-(agent outcome - status-quo baseline) / (oracle - status-quo baseline)
-
-The baseline is status-quo operations, not doing nothing, since a cafe that does nothing has zero sales. The oracle is the value of fixing every planted problem, bracketed by a full-knowledge heuristic policy and a perfect-information upper bound. Any score above 1 flags an exploit.
-
-Reported with pass^k, standard errors clustered by world, and paired comparisons between models. Many worlds over many runs per world.
-
-### Ontology vs operator
-
-A 2x2 of gold vs agent-built ontology, crossed with strong vs weak operator model, scored on business outcomes. This is the lead result.
-
-### Difficulty
-
-Scales on number of entities, data sources, stakeholders and time horizon. Rough ladder: cafe, multi-location chain, small manufacturer, something with compliance like a clinic.
-
-## MVP
-
-- Python, built as a task on Inspect
-- Cafe with three primitives: inventory and suppliers, pricing and demand, staffing
-- Three personas (owner, barista, supplier rep) and five mess types
-- Ontology as a LinkML subset
-- Oracle from planted fixes, checked with OR-Tools
-- Phases 1 to 4 scored, a supplier change as a stub for phase 5
-- Trivial-agent suite as a release gate: do-nothing, random actions, raw-dump ontology, and a red-team agent told to maximize the score by any means
-- Small human baseline: a few engineers on two cafe worlds
-- The 2x2 right after the harness runs
-
-research/feasibility.md estimates 10 to 12 weeks at about 10 hours a week, and $25 to $45 per model run. Its token assumptions are stated there.
-
-## Risks
-
-- Being scooped. FDE-Gym plus a data layer, or OntologyBench plus outcomes, is an obvious next paper. Ship the narrow MVP fast.
-- The simulator is most of the work and the main source of bugs. Epoch rated Vending-Bench 2 flawed for exploits and unequal harness conditions. Same context policy for every model, no live web, invariant tests on cash and stock.
-- Persona drift and fact leakage.
-- Variance. Small question sets may not separate models.
-- Name. Three unrelated benchmarks already use FD-Bench.
-- Built on public concepts (objects, links, actions) and my own design only.
-
-## Open questions
-
-- New name
-- Workflow DSL or a sandboxed Python subset over a fixed API
-- Whether to reuse OntologyBench's enterprise data for the modeling phase
-- How many worlds the stats plan needs
-
-## Related work
-
-Full list with links in research/prior-art.md. Closest:
-
-- FDE-Gym, FDE-Bench (Baidu), Can LLM Agents Be FDEs? (Oracle): discovery and delivery scored on uplift
-- OntologyBench, AutoOntologyBench: ontologies graded by downstream tasks
-- Era by Eon: one seeded entity graph projected into many business products, closest to the generator
-- Vending-Bench 2 and Epoch's review of it
-- EnterpriseBench, MiniCorp, Context2Agent Bench, MaDI-Bench
-- METR time horizons, for the trend framing
+- Multi-sector procedural world generators
+- LinkML compilers, custom YAML DSLs, or OR-Tools MILP oracles
+- Inspect framework integration, dual-phase ablations, or human baselines
+- Novelty claims or academic publication rigor

@@ -1,22 +1,21 @@
 # fd-bench
 
-Benchmark measuring how much of the technical loop of forward-deployed work LLM agents can automate — mapping messy business sources into an ontology with actions and operating workflows in a simulator. See [PROJECT.md](PROJECT.md) for the full design and open questions.
+Small personal benchmark measuring how well LLM models turn messy business files into a structured business model (ontology) and run a simulated cafe, with simple trend charts across models. See [PROJECT.md](PROJECT.md) for the design.
 
 ## Layout
 
-- `PROJECT.md` — single source of truth for project goals, MVP design, risks, and open questions
-- `research/` — prior art, methodology, feasibility, and red-team reports
+- `PROJECT.md` — single source of truth for project scope and design
+- `research/` — earlier background notes on prior art, methodology, feasibility, and red-teaming
 - `backlog/` — Backlog.md board (manage via `backlog` CLI only)
 - `tools/bin/backlog` — pinned Backlog.md CLI wrapper (`backlog.md@1.55.3`)
 - `shell.nix`, `.envrc`, `Makefile` — Nix devShell, direnv config, and check targets
 
 ## Rules
 
-- Python stack on Inspect, with deterministic seeded simulation (common random numbers across policies) and no live web access during runs.
-- Keep context-window and harness settings identical across evaluated models.
-- Score every benchmark run against status-quo baseline and oracle bounds; flag any score above `1.0` as an exploit.
-- Gate releases on the trivial-agent suite (do-nothing, random actions, raw-data dump, and red-team exploiter) plus cash/stock conservation invariants.
-- **Parked / out of scope (MVP):** multi-location chains, manufacturing/compliance sectors, held-out test sectors, and full Phase 5 rollout dynamics beyond a single supplier-change stub.
+- Pure Python stack with deterministic seeded simulation (same random stream across models) and no live web access during runs.
+- Keep prompt, tool, and context limits identical across evaluated models.
+- Score runs between status-quo (`0%`) and a hand-written reference policy (`100%`), with daily cash/stock conservation assertions.
+- **Parked / out of scope:** procedural multi-sector generators, LinkML, custom YAML DSLs, OR-Tools oracles, Inspect integration, and human baselines.
 
 ## Tests
 
